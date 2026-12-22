@@ -174,7 +174,7 @@ function state(kind) {
 
 function sheetRow(kind) {
   const sheet = SHEETS[kind];
-  const input = el("input", { type: "url", value: sheetLinks()[kind], placeholder: "https://docs.google.com/spreadsheets/d/...", dir: "ltr" });
+  const input = el("input", { type: "url", value: sheetLinks()[kind], placeholder: "מדביקים כאן את הקישור לגיליון", dir: "ltr" });
   input.setAttribute("aria-label", sheet.label);
   const save = el("button", { type: "button", onclick: () => saveLink(kind, input.value) }, "שמירה");
   const refresh = sheetLinks()[kind] ? el("button", { type: "button", onclick: () => update(kind, false) }, "עדכון מהקובץ") : null;

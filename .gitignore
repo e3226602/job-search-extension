@@ -4,3 +4,5 @@
 *.doc
 storage*
 *.zip
+# The links to the shared sheets: given only to people who have access to them (lib/sheet-copy.js).
+sheet-links.json
