@@ -207,7 +207,7 @@ const TERMS = [[/מתודולוגי(?:ות|ה)\s+זריז(?:ות|ה)/g, "מתו�
   [/פיתוח\s+עורפי(?:ת|ות|ים)?(?![\p{L}])/gu, "פיתוח Backend"], [/(?:ה?קצה\s+)?ה?עורפי(?![\p{L}])/gu, "Backend"], [/פיתוח\s+חזיתי(?:ת|ות|ים)?(?![\p{L}])/gu, "פיתוח Frontend"], [/ה?קצה\s+ה?קדמי(?![\p{L}])/gu, "Frontend"],
   [/הזרקה\s+מהירה|הזרקת\s+(?:הנחיות|פרומפט|הנחיה)/g, "Prompt Injection"], [/הנדסה\s+מהירה|הנדסת\s+(?:הנחיות|פרומפט|הנחיה)/g, "Prompt Engineering"],
   [/(?<![A-Za-z])C\s+#/g, "C#"], [/בקרה\s*#/g, "C#"], [/שרת\s+SQL(?!\s+Server)/g, "SQL Server"], [/\be\.g\.,?/gi, "למשל,"],
-  // "פרסום המשרה" (job posting) is "המודעה"; "לעמדת" (position) is "למשרת"; "מערכות אינטרנט" as her resume says it.
+  // "פרסום המשרה" (job posting) is "המודעה"; "לעמדת" (position) is "למשרת"; "מערכות אינטרנט" as resumes say it.
   [/(?<![\p{L}])([במלו]?)פרסום\s+(ה?)משרה(?![\p{L}])/gu, (_, before, the) => `${before}${/[בל]/.test(before) ? "" : the}מודעה`], [/(?<![\p{L}])([לבו]?)עמדת(?=\s)/gu, "$1משרת"], [/מערכות\s+אינטרנט/g, "מערכות Web"], [/(?<![\p{L}])([הב]?)חוויה(?= שלך)/gu, "$1ניסיון"], [/(?<![\p{L}])([הבו]?)חוויי?ת(?=\s)/gu, "$1ניסיון"], [/ה?קצה\s+ה?אחורי/g, "Backend"], [/פיתוח\s+אחורי(?![\p{L}])/gu, "פיתוח Backend"],
   // "ישות Framework" / "מסגרת ישויות" is Entity Framework; "התפתחויות מורכבות" (complex developments) "פיתוחים מורכבים"; "דגמי AI" "מודלי AI".
   // "Experience/training" and "Methodology ו-Programming Veterans" ("מתודולוגיה ותיקי תכנות") left in English; "הניסיון שלך backend" is "ב-Backend".
@@ -224,11 +224,11 @@ const fixTerms = (text) => TERMS.reduce((out, [from, to]) => out.replace(from, t
 const PLACEHOLDER = /<[^>]*>|(?<![\p{L}])X(?![\p{L}+#])/u;
 
 /**
- * A gap the resume already covers (she has Angular 19 and the posting asks for Angular 9) is not a gap:
+ * A gap the resume already covers (the resume has Angular 19 and the posting asks for Angular 9) is not a gap:
  * every English term in it (the technologies, in a Hebrew text) appears in the resume, and it asks for no years.
  * Hebrew texts only: in an English one every word is English. A gap with no English term is kept.
  */
-// Hebrew words for what a resume names in English: "כתיבת שאילתות מורכבות" is SQL, which her resume has.
+// Hebrew words for what a resume names in English: "כתיבת שאילתות מורכבות" is SQL, for a resume that names it.
 const HEBREW_TECH = [[/שאילת/, "SQL"], [/פרוצדור/, "Procedures"], [/טריגר/, "Triggers"], [/מסד(?:י)? (?:ה)?נתונים/, "SQL"], [/דפוסי (?:ה)?עיצוב/, "Design Patterns"]];
 const techTerms = (text) => [...new Set([...(text.match(/\.?[A-Za-z][A-Za-z0-9.#+]*/g) ?? []), ...HEBREW_TECH.filter(([word]) => word.test(text)).map(([, term]) => term)]
   .map((term) => term.replace(/\.+$/, "")).filter((term) => term.length > 1))];
@@ -301,7 +301,7 @@ function tidy(answer, resumeText, req, years, postingText) {
   if (answer.english) return answer;
   const fix = (text) => fixTerms(toWoman(text ?? ""));
   const lines = [...req.must, ...req.bonus];
-  // "הכשרת הנדסאי מחשבים" in the posting, "הנדסאית תוכנה" in her resume: met, whatever the model said.
+  // "הכשרת הנדסאי מחשבים" in the posting, "הנדסאית תוכנה" in the resume: met, whatever the model said.
   const engineer = /הנדסאי/.test(resumeText ?? "") ? resumeText.match(/הנדסאי[^\n,;:–|]*/)[0].trim() : "";
   // With a list, one verdict per line: a second one for the same number, or a number past the list, is dropped.
   const seen = new Set();
@@ -325,14 +325,14 @@ function tidy(answer, resumeText, req, years, postingText) {
     if (item.status !== "missing" && terms.length && !found.length && !terms.some((name) => nameIn(name, item.evidence ?? "")))
       return { ...item, requirement, status: "missing", evidence: "" };
     const missingButThere = item.status === "missing" && there;
-    // "ניסיון ב-React ו/או Angular", "partly", while she has both: met. Not a line about leading or managing.
+    // "ניסיון ב-React ו/או Angular", "partly", while the resume has both: met. Not a line about leading or managing.
     const partlyButThere = item.status === "partly" && there && !leads;
     // Evidence is from the resume: "Playwright, Selenium" under a line, when the resume names neither, is the posting's words.
     let evidence = fix(item.evidence);
     if (item.status !== "missing" && englishTerms(evidence).some((term) => /^[A-Z0-9.#]/.test(term) && !inResume(term, resumeText ?? ""))) evidence = "";
     return { ...item, requirement, evidence, status: missingButThere ? "partly" : partlyButThere ? "met" : item.status };
   });
-  // A line the model skipped that asks only for years in the field, which she has.
+  // A line the model skipped that asks only for years in the field, which the user has (settings).
   lines.forEach((line, index) => !seen.has(index + 1) && lines.length && yearsMet(line, years) && checked.push({ n: index + 1, status: "met", evidence: `${years} שנות ניסיון` }));
   const educationMet = engineer && checked.some((item) => item.status === "met" && /הנדסאי/.test(lines[item.n - 1] ?? ""));
   // An English name in the gap that the resume lacks ("ElasticSearch") keeps it, even if the model marked its line "met".
