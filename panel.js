@@ -850,6 +850,7 @@ const NUMBER_FIELDS = ["years", "hybridDays", "maxAgeDays", "minScore"];
 let companyPriority = {};
 
 async function renderSettings() {
+  await ready; // the settings view can be opened before the panel's first load has finished
   for (const id of [...TEXT_FIELDS, ...NUMBER_FIELDS]) $(id).value = settings[id] ?? "";
   $("groups").value = settings.groups ?? ""; // one group per line, not a comma list
   $("remoteOk").checked = settings.remoteOk;
@@ -1083,4 +1084,4 @@ chrome.storage.onChanged.addListener(async ({ scan }) => {
   else await refresh();
 });
 
-refresh();
+const ready = refresh(); // renderSettings waits for it
