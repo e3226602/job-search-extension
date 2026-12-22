@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>ההגשות שלי</title>
+  <link rel="icon" href="icons/48.png">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="week-chart.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ההגשות שלי</h1>
+      <p id="summary" class="summary" role="status"></p>
+      <p id="fit-results" class="fit-results" hidden></p>
+    </div>
+    <div class="row">
+      <button type="button" id="export-csv">ייצוא ל-CSV (אקסל)</button>
+      <button type="button" id="export-html">ייצוא לקובץ HTML</button>
+      <button type="button" id="import-drushim" class="quiet" title="קורא את ההגשות מהחשבון שלך בדרושים, כשאת מחוברת אליו ב-Chrome">ייבוא ההגשות מדרושים</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="import-status" class="hint" role="status" hidden></p>
+    <section id="week" class="week-card" aria-label="קורות חיים שנשלחו השבוע"></section>
+    <form id="filters" class="filters" role="search" aria-label="סינון">
+      <label class="grow">חיפוש
+        <input id="search" type="search" dir="auto" placeholder="משרה, חברה, הערה, מכרז…">
+      </label>
+      <label>סטטוס
+        <select id="status"></select>
+      </label>
+      <label>חברה
+        <select id="company"></select>
+      </label>
+      <label>מקור
+        <select id="source"></select>
+      </label>
+      <label>מתאריך
+        <input id="from" type="date">
+      </label>
+      <label>עד תאריך
+        <input id="to" type="date">
+      </label>
+      <label class="check"><input id="sheet-only" type="checkbox"> רק חברות מרשימת החרדיות</label>
+      <button type="reset" class="quiet">ניקוי הסינון</button>
+    </form>
+
+    <p id="shown" class="hint" role="status"></p>
+    <p id="empty" class="notice" hidden></p>
+    <div class="table-box">
+      <table id="table">
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="hint">משנים סטטוס והערות במסך "מעקב" בחלונית, והדף מתעדכן לבד. הכול נשמר במחשב הזה בלבד.</p>
+  </main>
+
+  <script type="module" src="dashboard.js"></script>
+  <script type="module" src="drushim-import.js"></script>
+</body>
+</html>

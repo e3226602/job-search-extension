@@ -1,0 +1,18 @@
+/* "הניסיון שלך לפי קורות החיים" under the resumes (experience-panel.js). */
+.experience { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); }
+.experience h3 { margin: 12px 0 2px; font-size: 13px; }
+.exp-count { color: var(--mid); font-weight: 600; }
+.exp-table { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; margin-top: 6px; font-size: 13px; }
+.exp-head { color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.exp-thin { color: var(--muted); }
+.exp-actual-cell { display: flex; flex-direction: column; align-items: flex-start; }
+.experience input.exp-actual { width: 70px; margin: 0; padding: 2px 6px; }
+.exp-warn { color: var(--mid); font-size: 11.5px; }
+.exp-questions { margin: 6px 0 0; padding-inline-start: 18px; }
+.exp-q { margin: 8px 0; font-size: 13px; }
+.exp-q p { margin: 0 0 4px; }
+.exp-q.answered > p:first-child { color: var(--muted); }
+.exp-q textarea { width: 100%; }
+.exp-q .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.exp-line { margin-top: 4px; padding: 6px 8px; background: var(--soft); border-radius: 8px; }
+.exp-line p { margin: 2px 0; }

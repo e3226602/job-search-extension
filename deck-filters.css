@@ -1,0 +1,10 @@
+/* Date and score filters above the cards (deck-filters.js). */
+#card-filters { margin: 0 0 8px; padding: 6px 10px; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
+#card-filters summary { cursor: pointer; color: var(--muted); }
+#card-filters summary.on { color: var(--accent-dark); font-weight: 600; }
+#card-filters .filter-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+#card-filters .filter-row label { flex: 0 0 auto; min-width: 110px; color: var(--text-2); }
+#card-filters .filter-row select { flex: 1; }
+#card-filters input[type=range] { flex: 1; accent-color: var(--accent); }
+#card-filters output { font-weight: 600; color: var(--accent-dark); }
+#card-filters > button { margin-top: 8px; font-size: 12px; padding: 4px 10px; }

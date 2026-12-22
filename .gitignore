@@ -1,0 +1,6 @@
+# Personal files never belong here: resumes, storage copies and backups live outside this folder.
+*.pdf
+*.docx
+*.doc
+storage*
+*.zip

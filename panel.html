@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>המשרות שלי</title>
+  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="sheet-panel.css">
+  <link rel="stylesheet" href="week-chart.css">
+  <link rel="stylesheet" href="deck-filters.css">
+  <link rel="stylesheet" href="screen-card.css">
+  <link rel="stylesheet" href="experience.css">
+</head>
+<body>
+  <nav aria-label="תצוגות">
+    <button type="button" data-view="jobs" aria-current="page">משרות</button>
+    <button type="button" data-view="tracking">מעקב</button>
+    <button type="button" data-view="settings">הגדרות</button>
+  </nav>
+  <details id="today-box" class="today-box">
+    <summary><span id="today-count" class="today-count" role="status"></span><span class="today-more">השבוע</span></summary>
+    <div id="week-chart"></div>
+  </details>
+
+  <main>
+    <section id="view-jobs">
+      <div id="autofill" class="autofill" hidden>
+        <div class="row wrap">
+          <button type="button" id="fill-form" class="primary">מילוי הטופס</button>
+          <select id="fill-resume" aria-label="קורות חיים לצירוף" hidden></select>
+        </div>
+        <label class="check"><input id="auto-send" type="checkbox"> שליחה אוטומטית</label>
+        <p id="fill-hint" class="hint">ממלא את הפרטים שבהגדרות ומצרף קורות חיים בטופס ההגשה שבדף הפתוח. הטופס לא נשלח.</p>
+        <div id="fill-report" role="status"></div>
+      </div>
+      <div id="setup" class="notice" hidden>
+        <p>כדי לחשב התאמה צריך לטעון קורות חיים ולהגדיר מה מחפשים.</p>
+        <button type="button" id="go-settings" class="primary">להגדרות</button>
+      </div>
+
+      <div class="row spread">
+        <p id="scan-status" class="hint" role="status"></p>
+        <button type="button" id="scan" class="quiet">חיפוש עכשיו</button>
+      </div>
+
+      <div id="browser" hidden>
+        <input id="deck-search" type="search" dir="auto" placeholder="סינון לפי חברה" aria-label="סינון המשרות לפי חברה">
+        <p id="hide-status" class="notice" role="status" hidden></p>
+        <div class="tabs" role="group" aria-label="סוג התאמה">
+          <button type="button" data-deck="strong" aria-pressed="true"></button>
+          <button type="button" data-deck="maybe" aria-pressed="false"></button>
+        </div>
+        <!-- Where the jobs come from (source-tabs.js) -->
+        <div id="source-tabs" class="tabs sources" role="group" aria-label="מקור המשרות"></div>
+        <p id="empty" class="notice" hidden></p>
+        <div id="pager" class="row spread">
+          <button type="button" id="previous" class="icon" aria-label="המשרה הקודמת" title="הקודמת">→</button>
+          <span id="position"></span>
+          <button type="button" id="next" class="icon" aria-label="המשרה הבאה" title="הבאה">←</button>
+        </div>
+        <p id="page-found" class="notice" role="status" dir="auto" hidden></p><!-- the checked page's job (panel.js) -->
+        <article id="card"></article>
+      </div>
+
+      <div class="page-check">
+        <div class="row wrap">
+          <button type="button" id="check-page">בדיקת המשרה שבדף הפתוח</button>
+          <button type="button" id="follow-page">מעקב אחרי המשרות באתר הזה</button>
+          <button type="button" id="fill-form-bottom">מילוי הטופס</button>
+          <button type="button" id="indeed-add" hidden>הוספת כל המשרות שבדף</button><!-- indeed-panel.js -->
+        </div>
+        <p id="indeed-status" class="hint" role="status" hidden></p>
+        <p id="page-error" class="error" role="alert" hidden></p>
+        <details id="lookup-box">
+          <summary>משרה מלינקדאין או מאתר שלא נפתח: חיפוש באתר החברה</summary>
+          <p class="hint">מדביקים קישור למשרה בלינקדאין, או שם משרה ושם חברה מופרדים בפסיק. התוסף מחפש את המשרה בין המשרות שאסף מאתרי החברות, ונותן קישור לאתר המשרות של החברה.</p>
+          <div class="row">
+            <input id="lookup" dir="auto" aria-label="קישור או שם משרה ושם חברה" placeholder="Backend Developer, Wix">
+            <button type="button" id="lookup-go">חיפוש</button>
+          </div>
+          <div id="lookup-result" role="status"></div>
+        </details>
+        <details>
+          <summary>משרות ממשלתיות: מכרזים וחברות כוח אדם</summary>
+          <p class="hint">את רוב חברות כוח האדם התוסף בודק לבד: את אתרי הקריירה של מטריקס (גם משרדי הממשלה), ONE, אמן, HMS, תגבור, קונסיסט, נס, בינת, אלעד, לוג-און ועוד, ואת העמודים של יונילינק, מלם תים, אמנת וטלדור בדרושים. מאתרי החברות נקראות רק משרות באזור ירושלים והשפלה. משרות של חברות אחרות, כמו Experis ו-SQLink, מגיעות מדרושים ומ-AllJobs כשהן מתאימות לתפקידים בהגדרות. את מכרזי נציבות שירות המדינה בתחום המחשוב ומערכות המידע התוסף קורא לבד, אבל מגישים אליהם רק באתר הנציבות, עם הזדהות ממשלתית. באתרים האחרים פותחים משרה ולוחצים "בדיקת המשרה שבדף הפתוח", או "מעקב" כדי לקבל התראה על משרות חדשות.</p>
+          <ul id="gov-sites" class="plain"></ul>
+        </details>
+      </div>
+    </section>
+
+    <section id="view-tracking" hidden>
+      <button type="button" id="open-dashboard" class="wide">דשבורד ההגשות: כל מה שהגשת, עם סינון וייצוא</button>
+      <p id="tracking-empty" class="notice">עדיין אין משרות במעקב. משרה נכנסת לכאן אחרי "שמירה" או "הגשתי".</p>
+      <div id="tracking-search-wrap" class="tracking-search" hidden>
+        <input id="tracking-search" type="search" dir="auto" placeholder="מתקשרים? הקלידי את שם החברה" aria-label="חיפוש בהגשות">
+        <p id="tracking-found" class="hint" role="status"></p>
+      </div>
+      <div id="tracking"></div>
+    </section>
+
+    <section id="view-settings" hidden>
+      <form id="settings">
+        <h2>קורות חיים</h2>
+        <ul id="resumes" class="plain"></ul>
+        <button type="button" id="pick-file">הוספת קובץ</button>
+        <input id="file" type="file" accept=".pdf,.docx,.txt" multiple hidden>
+        <p class="hint">PDF,&rlm; Word&rlm; (docx) או טקסט. אפשר לבחור כמה קבצים יחד, ולכל משרה תומלץ הגרסה המתאימה ביותר. קובץ בשם של גרסה קיימת מחליף אותה.</p>
+        <p id="resume-status" role="status"></p>
+        <details id="experience" class="experience" hidden></details><!-- years per skill + questions: experience-panel.js -->
+
+        <h2>פרטים להגשה</h2>
+        <p class="hint">התוסף ממלא אותם בטופסי הגשת מועמדות, בלחיצה על "מילוי הטופס".</p>
+        <label for="applicantName">שם מלא</label>
+        <input id="applicantName" dir="auto" autocomplete="name">
+        <label for="applicantPhone">טלפון</label>
+        <input id="applicantPhone" dir="ltr" inputmode="tel" autocomplete="tel">
+        <label for="applicantEmail">אימייל</label>
+        <input id="applicantEmail" dir="ltr" inputmode="email" autocomplete="email">
+        <label for="applicantCity">עיר</label>
+        <input id="applicantCity" dir="auto">
+        <label for="applicantLink">קישור לפרופיל (לא חובה)</label>
+        <input id="applicantLink" dir="ltr" inputmode="url" placeholder="https://www.linkedin.com/in/...">
+        <label for="applicantNote">כמה מילים למעסיק (לא חובה)</label>
+        <textarea id="applicantNote" rows="3" dir="auto" placeholder="משפט או שניים: מי את ומה הרקע שלך"></textarea>
+        <p class="hint">נכנס לשדה "הודעה" או "כמה מילים למעסיק" בטופס, רק כשהשפה שלו כמו של הטופס. בלי זה, טופס שבו ההודעה חובה לא נשלח אוטומטית.</p>
+        <label class="check"><input id="applicantWorkIsrael" type="checkbox"> יש לי זכות חוקית לעבוד בישראל</label>
+        <p class="hint">בטופס ששואל על זכות לעבוד או על אשרת עבודה (sponsorship) ייבחר: מותר לי לעבוד, בלי צורך באשרה. שאלה על מדינה אחרת לא תיענה.</p>
+
+        <h2>מה לחפש</h2>
+        <label for="titles">תפקידים</label>
+        <textarea id="titles" rows="2" dir="auto" placeholder="Full Stack, Backend, מנהלת פרויקטים"></textarea>
+        <p class="hint">מופרדים בפסיקים. בלי תפקידים יוצגו כל התחומים. אלה גם מילות החיפוש בדרושים וב-AllJobs (עד 8), ובלי תפקידים מחפשים שם לפי התפקיד שבראש קורות החיים.</p>
+
+        <label for="years">שנות ניסיון</label>
+        <input id="years" type="number" min="0" max="50" class="short">
+
+        <fieldset>
+          <legend>דרגות</legend>
+          <div id="levels" class="checks"></div>
+        </fieldset>
+
+        <label for="extraSkills">כישורים נוספים</label>
+        <textarea id="extraSkills" rows="2" dir="auto"></textarea>
+        <p class="hint">כישורים שלא מופיעים בקורות החיים או שלא זוהו בהם.</p>
+
+        <h2>מיקומים</h2>
+        <label for="placesPreferred">עדיפות ראשונה</label>
+        <textarea id="placesPreferred" rows="2" dir="auto" placeholder="ירושלים, פתח תקווה"></textarea>
+        <label for="placesPossible">אפשרי</label>
+        <textarea id="placesPossible" rows="2" dir="auto" placeholder="מרכז, שפלה"></textarea>
+        <label for="placesExcluded">לא מתאים</label>
+        <textarea id="placesExcluded" rows="2" dir="auto" placeholder="צפון"></textarea>
+        <p class="hint">ערים או אזורים: ירושלים והסביבה, מרכז, שרון, שפלה, צפון, דרום.</p>
+        <p id="places-unknown" class="error" hidden></p>
+        <label class="check"><input id="remoteOk" type="checkbox"> עבודה מהבית מתאימה מכל מקום</label>
+        <label for="hybridDays">משרה היברידית מתאימה מכל מקום אם יש בה עד</label>
+        <div class="row"><input id="hybridDays" type="number" min="0" max="4" class="short"> <span>ימים במשרד (0 = לא)</span></div>
+
+        <h2>חברות</h2>
+        <input id="company-filter" type="search" placeholder="חיפוש חברה" aria-label="חיפוש חברה">
+        <ul id="companies" class="plain scroll"></ul>
+        <label for="company-link">הוספת חברה</label>
+        <div class="row">
+          <input id="company-link" type="url" dir="ltr" placeholder="https://www.comeet.com/jobs/...">
+          <button type="button" id="add-company">הוספה</button>
+        </div>
+        <p class="hint">קישור לדף המשרות של החברה ב-Comeet,&rlm; Greenhouse,&rlm; Lever,&rlm; SmartRecruiters,&rlm; Workday,&rlm; Ashby,&rlm; Workable,&rlm; BambooHR,&rlm; Breezy או Recruitee. אתר משרות אחר מוסיפים מהאתר עצמו, בכפתור "מעקב אחרי המשרות באתר הזה".</p>
+        <p id="company-status" role="status"></p>
+        <div id="hidden-companies"></div><!-- companies hidden from the cards: company-filter.js -->
+        <div id="sheet-copy"></div><!-- the Haredi workplaces sheet: filled by sheet-panel.js -->
+
+        <h2>קבוצות Google</h2>
+        <label for="groups">קבוצות משרות שקוראים (שורה לכל קבוצה)</label>
+        <textarea id="groups" rows="3" dir="ltr" placeholder="משרות בהייטק | https://groups.google.com/u/0/g/group-name"></textarea>
+        <p class="hint">רק קבוצה שאת/ה חבר/ה בה. מעתיקים את הכתובת מהדפדפן כשהקבוצה פתוחה, ואפשר לכתוב שם לפניה. המספר שאחרי /u/ הוא חשבון Google ב-Chrome שחבר בקבוצה (0 = הראשון, 1 = השני). התוסף רק קורא את ההודעות, לא כותב ולא מסמן. קבוצה חדשה נקראת בסריקה הבאה.</p>
+
+        <h2>סינון</h2>
+        <label for="blockedWords">מילים פוסלות בכותרת המשרה</label>
+        <textarea id="blockedWords" rows="2" dir="auto"></textarea>
+        <label for="maxAgeDays">פורסמה עד כמה ימים אחורה</label>
+        <input id="maxAgeDays" type="number" min="1" max="1000" class="short" required>
+        <label for="minScore">אחוז התאמה מינימלי</label>
+        <input id="minScore" type="number" min="20" max="100" class="short" required>
+
+        <div class="save">
+          <button type="submit" class="primary wide">שמירת ההגדרות</button>
+          <p id="settings-status" role="status"></p>
+        </div>
+        <p class="hint">קורות החיים, ההגדרות והמעקב נשמרים במחשב הזה בלבד ואינם נשלחים לשום מקום.</p>
+      </form>
+    </section>
+  </main>
+
+  <script src="vendor/mammoth.browser.min.js"></script>
+  <script type="module" src="panel.js"></script>
+  <script type="module" src="autofill-panel.js"></script>
+  <script type="module" src="indeed-panel.js"></script>
+  <script type="module" src="duallin-panel.js"></script>
+  <script type="module" src="auto-apply-panel.js"></script>
+  <script type="module" src="today-count.js"></script>
+  <script type="module" src="experience-panel.js"></script>
+</body>
+</html>

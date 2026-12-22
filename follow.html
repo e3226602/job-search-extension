@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>המשרות שלי: מעקב אחרי אתר</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body class="follow">
+  <main>
+    <h1 id="question"></h1>
+    <p id="explain" class="hint"></p>
+    <label for="name">שם שיופיע בהתראות</label>
+    <input id="name" dir="auto">
+    <div class="row">
+      <button type="button" id="yes" class="primary">לעקוב</button>
+      <button type="button" id="no">לא באתר הזה</button>
+    </div>
+    <p id="status" role="status"></p>
+    <button type="button" id="close" hidden>סגירה</button>
+  </main>
+  <script type="module" src="follow.js"></script>
+</body>
+</html>

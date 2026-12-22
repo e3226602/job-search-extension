@@ -1,0 +1,14 @@
+/* The card's "בעיני מגייס" box (screen-card.js). Tones come from panel.css ([data-tone]). */
+.screen { border: 1px solid var(--tone-line); background: var(--tone-bg); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.screen-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.screen-head b { color: var(--tone-text); font-size: 14px; }
+.screen-chance { font-size: 13px; font-weight: 600; }
+.screen ul { margin: 6px 0 2px; padding-inline-start: 18px; }
+.screen li { font-size: 12.5px; margin: 2px 0; }
+.screen h3.sub { margin: 8px 0 0; }
+.screen-rows { margin-top: 6px; font-size: 12.5px; }
+.screen-rows summary { cursor: pointer; color: var(--text-2); }
+.screen-rows li[data-status="missing"] { color: var(--tone-text); }
+.screen-table { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 4px; }
+.screen-table .pts { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.screen-table [data-status="missing"] { color: var(--tone-text); }

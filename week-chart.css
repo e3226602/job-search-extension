@@ -1,0 +1,15 @@
+/* This week's applications, one bar a day (week-chart.js). Uses the colors of panel.css / dashboard.css. */
+.week-chart { margin: 0; }
+.week-chart figcaption { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.week-chart figcaption b { color: var(--text); font-variant-numeric: tabular-nums; }
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); }
+.week-day { display: flex; flex-direction: column; align-items: center; padding-top: 2px; border-radius: 6px 6px 0 0; }
+.week-day:hover { background: var(--soft); }
+/* The number stands right on its bar; the bottom border is the baseline every bar stands on. */
+.week-stack { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 82px; border-bottom: 1px solid var(--line-2); }
+.week-value { font-size: 11.5px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 16px; }
+.week-bar { width: min(22px, 60%); height: calc(var(--h) * 64px); border-radius: 4px 4px 0 0; background: var(--accent); }
+.week-name { margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.week-date { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.week-day[data-today] .week-name { font-weight: 700; color: var(--accent-dark); }
+.week-day[data-future] .week-name, .week-day[data-future] .week-date { color: var(--dim, var(--muted)); opacity: .6; }

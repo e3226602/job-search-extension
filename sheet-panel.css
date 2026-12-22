@@ -1,0 +1,30 @@
+/* "ברשימת החרדיות" on the job card (sheet-panel.js). Colors come from panel.css. */
+.sheet-badge {
+  display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--mid); background: none; color: var(--mid); font-size: 14px; font-weight: 600; text-align: start;
+}
+.sheet-badge:hover { border-color: var(--mid); background: color-mix(in srgb, var(--mid) 12%, transparent); }
+.sheet-badge[aria-expanded=true] { background: color-mix(in srgb, var(--mid) 18%, transparent); }
+
+.sheet-report { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.sheet-report h3 { margin: 0 0 6px; font-size: 15px; }
+.sheet-report dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; font-size: 14px; }
+.sheet-report dt { color: var(--muted); }
+/* dir=auto makes "600+" or a link left-to-right; it still lines up with the Hebrew values. */
+.sheet-report dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; text-align: right; }
+
+/* Reports about the staffing agency that posted the job, not about the employer (lib/sheet-match.js). */
+.sheet-badges { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.sheet-badge.agency { border-style: dashed; border-color: var(--muted); color: var(--muted); font-weight: 400; }
+.sheet-badge.agency:hover, .sheet-badge.agency[aria-expanded=true] { background: color-mix(in srgb, var(--muted) 12%, transparent); }
+/* "תנאי העסקה ב...": the sheet of terms at staffing and IT-services companies (lib/terms.js). */
+.sheet-badge.terms { border-style: dotted; border-color: var(--muted); color: var(--muted); font-weight: 400; }
+.sheet-badge.terms:hover, .sheet-badge.terms[aria-expanded=true] { background: color-mix(in srgb, var(--muted) 12%, transparent); }
+/* The terms sheet's headings are whole questions: each one above its answer, not in a column. */
+.terms .sheet-report dl { display: block; }
+.terms .sheet-report dt { font-size: 13px; margin-top: 8px; }
+.terms .sheet-report dt:first-child { margin-top: 0; }
+
+/* The links to the two sheets in the settings (sheet-panel.js). */
+.sheet-link label input { margin-top: 5px; font-weight: 400; }
+.sheet-link .row { margin-top: 6px; align-items: center; }
