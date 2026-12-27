@@ -5,6 +5,7 @@ import { autofill, focusFrame, focusJob, openForm, pressSend } from "./lib/autof
 import { appliedBefore, detailsOf, reasonsNotToSend, statesOf, watchSending } from "./lib/apply-shared.js";
 import { fillAlljobs, isAlljobsPage } from "./alljobs-panel.js";
 import { fillDrushim, isDrushimPage } from "./drushim-panel.js";
+import { answerOpen } from "./form-ai.js";
 import { filteredAddress, jobFromPage } from "./lib/boards.js";
 import { evaluate, extractFacts, prepareProfile } from "./lib/matcher.js";
 import { readPage } from "./lib/page-reader.js";
@@ -14,7 +15,10 @@ import {
 import { tidy } from "./lib/text.js";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = { name: "applicantName", phone: "applicantPhone", email: "applicantEmail", city: "applicantCity", link: "applicantLink", note: "applicantNote" };
+const FIELDS = {
+  name: "applicantName", nameEn: "applicantNameEn", phone: "applicantPhone", email: "applicantEmail", city: "applicantCity", link: "applicantLink",
+  note: "applicantNote", noteEn: "applicantNoteEn",
+};
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -279,7 +283,12 @@ async function fill(opened = null) {
     return false;
   }
   if (pick && !file) report.attachNote = "לקורות החיים האלה לא נשמר הקובץ המקורי. כדי לצרף אותו אוטומטית צריך לטעון אותו שוב בהגדרות";
-  const notice = renderReport(report, pick, autoSend);
+  let notice = renderReport(report, pick, autoSend);
+  // The questions left empty: by rules from the settings, then by Chrome's local AI (form-ai.js). Before sending.
+  if (report.open?.length) {
+    const status = (text, stop) => notice.replaceChildren(text, " ", el("button", { type: "button", className: "quiet", onclick: stop }, "עצירה"));
+    if (await answerOpen({ tab, frameId: best.frameId, report, pick, details, status }) || report.aiNote) notice = renderReport(report, pick, autoSend);
+  }
   if (autoSend) await sendIfReady({ tab, frameId: best.frameId, report, found, pick, notice });
   return true;
 }
@@ -398,12 +407,15 @@ function renderReport(report, pick, autoSend) {
     : pick ? `לא צורף קובץ${report.attachNote ? `: ${report.attachNote}` : ""}` : "לא צורף קובץ: אין קורות חיים בהגדרות";
   const notice = el("p", { className: "notice" }, autoSend ? "בודק אם אפשר לשלוח…" : "הטופס לא נשלח. כדאי לעבור עליו ולשלוח בעצמך.");
   $("fill-report").replaceChildren(
+    report.language ? el("p", { className: report.nameFallback ? "remind" : "hint" }, `הטופס ${report.language === "en" ? "באנגלית" : "בעברית"}, ולכן הפרטים מולאו ${report.language === "en" ? "באנגלית" : "בעברית"}.`,
+      report.nameFallback ? ` אין בהגדרות שם מלא ${report.language === "en" ? "באנגלית" : "בעברית"}, ולכן נכנס השם ${report.language === "en" ? "בעברית" : "באנגלית"}.` : "") : "",
     ...list("מה מולא", report.filled.map(({ label, value }) => `${label || "שדה"}: ${value}`)),
     el("p", { className: report.attached ? "" : "remind", dir: "auto" }, attached),
     ...list("כבר היה מלא, ולא שונה", report.kept.map(({ label }) => label || "שדה")),
     ...list("כדאי לבדוק", report.toCheck.map(({ label, value, note }) => `${label}: ${value}. ${note}`)),
     ...list("נשאר להשלים", report.empty.map(({ label, required, choice }) => `${label}${required ? " (חובה)" : ""}${choice ? " (סימון)" : ""}`)),
     report.empty.length ? el("p", { className: "hint" }, "השדות האלה מסומנים בדף במסגרת כתומה.") : "",
+    report.aiNote ? el("p", { className: "hint" }, report.aiNote) : "",
     notice,
   );
   return notice;

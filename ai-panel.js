@@ -668,8 +668,23 @@ export function prepareAhead(entries, resumes) {
   aheadTimer = setTimeout(prepareNext, AHEAD_AFTER_MS);
 }
 
+let held = false; // a form's questions are being answered (form-ai.js): nothing is written ahead meanwhile
+
+/** A form's questions come first (form-ai.js): an explanation being written ahead stops, and none starts until releaseAhead. */
+export function holdAhead() {
+  held = true;
+  clearTimeout(aheadTimer);
+  if (current && !onScreen(current.id)) current.controller.abort(new DOMException("a form's questions first", "AbortError"));
+}
+
+export function releaseAhead() {
+  held = false;
+  clearTimeout(aheadTimer);
+  aheadTimer = setTimeout(prepareNext, AHEAD_AFTER_MS);
+}
+
 async function prepareNext() {
-  if (current || busy() || !ahead.length) return;
+  if (held || current || busy() || !ahead.length) return;
   if (!tools) {
     const ready = await readiness();
     if (ready.model !== "available" || ready.toHebrew === "downloadable" || ready.toEnglish === "downloadable") return;
@@ -677,7 +692,7 @@ async function prepareNext() {
   const stored = await chrome.storage.local.get(ahead.map(({ job }) => cacheKey(job)));
   const kept = ({ job, resume }) => stored[cacheKey(job)]?.version === AI_VERSION && stored[cacheKey(job)].resume === resumeKey(resume);
   const next = ahead.find((item) => !aheadFailed.has(item.job.id) && !kept(item));
-  if (next && !current && !busy()) explainJob(next.job, next.resume, requirementsOf(next.job.text), true);
+  if (next && !held && !current && !busy()) explainJob(next.job, next.resume, requirementsOf(next.job.text), true);
 }
 
 // ---------- On the score ----------
