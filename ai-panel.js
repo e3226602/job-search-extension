@@ -96,6 +96,17 @@ function createTools(onProgress = () => {}) {
   return creating;
 }
 
+/** Chrome's model or translator itself failed ("kErrorUnknown", "Other generic failures"), not the question or a stop. */
+const chromeFailed = (error) => ["UnknownError", "InvalidStateError"].includes(error?.name);
+
+/** Lets go of the session and the translators, so the next createTools makes new ones: after a crash the old ones may keep failing. */
+function dropTools() {
+  try {
+    tools?.model.destroy?.();
+  } catch { /* already gone */ }
+  tools = null;
+}
+
 const SYSTEM = `You are a strict, unsentimental recruiter screening a resume for a job posting, and then you help the candidate apply.
 Rules:
 - Use only facts written in the resume. Never invent experience, skills, years, degrees or numbers.
@@ -655,10 +666,21 @@ function explainJob(job, resume, req, early = false) {
     current = { id: job.id, controller };
     const timer = setTimeout(() => controller.abort(new DOMException("too long", "TimeoutError")), LIMIT_MS);
     try {
-      await createTools();
-      const asked = await askModel(job, resume, req, step, (name) => (times[name] = Date.now() - started), controller.signal);
-      controller.signal.throwIfAborted();
-      const answer = await inHebrew(asked, step, languageOf(resume.text) === "he");
+      const write = async () => {
+        await createTools();
+        const asked = await askModel(job, resume, req, step, (name) => (times[name] = Date.now() - started), controller.signal);
+        controller.signal.throwIfAborted();
+        return inHebrew(asked, step, languageOf(resume.text) === "he");
+      };
+      // A failure of Chrome's AI itself is often passing: once more, with a new session, before the card says it failed.
+      const answer = await write().catch(async (error) => {
+        if (controller.signal.aborted || !chromeFailed(error)) throw error;
+        dropTools();
+        step("ה-AI של Chrome נתקע, מנסה שוב…");
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        controller.signal.throwIfAborted();
+        return write();
+      });
       await chrome.storage.local.set({ [cacheKey(job)]: { version: AI_VERSION, resume: resumeKey(resume), at: Date.now(), answer } });
       window.dispatchEvent(new CustomEvent("ai-checked", { detail: job.id })); // the score with it (panel.js)
       const ready = await readiness();
@@ -671,6 +693,7 @@ function explainJob(job, resume, req, early = false) {
         const lastError = `${reason || error?.name || ""}: ${reason ? message : error?.message ?? error}`.slice(0, 300);
         // A DOMException shows only as "[object DOMException]" on chrome://extensions: its name and message in words.
         console.error(`הסבר AI נכשל (${job.title ?? job.id}): ${lastError}`);
+        if (!reason && chromeFailed(error)) dropTools(); // the next explanation starts with a new session
         // Written ahead: not tried ahead again while the panel is open; her card, when she gets to it, starts it as usual.
         if (early) aheadFailed.add(job.id);
         else steps.set(`${job.id}:error`, message);
