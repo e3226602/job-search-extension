@@ -5,7 +5,7 @@
 // translator (also on this computer). Each answer is kept under "ai:<job id>", so it is written once.
 import { requirementsOf } from "./lib/requirements.js";
 import { languageOf } from "./lib/text.js";
-import { findSkills } from "./lib/skills.js";
+import { familyOf, findSkills } from "./lib/skills.js";
 import { deckScore, withAiLines } from "./lib/recruiter.js";
 
 const AI_VERSION = 1; // not raised for the stricter prompt (16.12): kept answers stay; "לכתוב שוב" writes one with it
@@ -21,7 +21,7 @@ function el(tag, props = {}, ...children) {
 
 // ---------- The job's requirements, read from the posting ----------
 
-const MARK = { met: ["✓", "יש"], partly: ["≈", "חלקית"], missing: ["✗", "חסר"] };
+const MARK = { met: ["✓", "יש"], partly: ["≈", "חלקית"], missing: ["✗", "חסר"], unwritten: ["+", "כישור אישי שלא כתוב בקורות החיים, לא מוריד ניקוד"] };
 
 /**
  * The requirements as a list, with the AI's verdict on each once there is one. `shown`: the same lines
@@ -100,6 +100,7 @@ const SYSTEM = `You are a strict, unsentimental recruiter screening a resume for
 Rules:
 - Use only facts written in the resume. Never invent experience, skills, years, degrees or numbers.
 - For each numbered requirement, judge as a recruiter who reads only what is written: "met" only when the resume explicitly shows it (the skill, tool or degree named, or experience doing it); "partly" when it shows something similar that a recruiter might accept (another framework of the same kind, a related task); "missing" when it shows nothing like it. Being good at programming in general does not meet a specific technology. A degree the resume doesn't name is "missing".
+- A personal quality (working independently, teamwork, problem solving, communication) is shown by what the candidate did, not by its words: a sole developer works independently, end-to-end projects show ownership. Judge it "met" when the work suggests it, and never list it under "gaps".
 - "gaps": the missing or partly met requirements that matter most. "howToClose": a concrete, realistic step (a short course, a small project, related experience to stress, how to answer about it in an interview).
 - A version counts: a newer version meets a requirement of an older one or higher ("Angular 19" meets "Angular 9 and up").
 - "resumeTips": specific changes to the resume for THIS job: words from the posting to use, experience to move up, skills to name explicitly. Only what the resume suggests the candidate really has; when unsure, write "If you have experience with", the real skill's name, ", mention it".
@@ -273,6 +274,43 @@ function yearsMet(line, years) {
     .every((word) => YEARS_WORDS.has(word) || YEARS_WORDS.has(bare(word)));
 }
 
+// Ways of working a resume shows by what was done, not by the words of the posting ("יכולת עבודה עצמאית, חשיבה מערכתית
+// והובלת משימות מקצה לקצה" with "מפתחת יחידה" and "מערכות מקצה לקצה" in the resume; the model says "missing").
+// Each: how a posting asks for it, and what in a resume shows it (a Hebrew PDF may lose spaces).
+const WAYS = [
+  [/(?:עבודה\s+)?(?:באופן\s+)?עצמאי(?:ת|ות)?|work(?:ing)?\s+independently|independent(?:ly)?(?:\s+work)?|autonomous(?:ly)?/gi,
+    /מפתחת?\s*יחידה?(?![א-ת])|(?:פיתוח|פרויקטים?)\s*עצמאי|sole\s+(?:developer|engineer)|freelance|independently/i],
+  [/(?:הובלת\s+|ניהול\s+)?(?:משימות|פרויקטים|תהליכים|פיתוח)?\s*מקצה\s+לקצה|(?:tasks|projects|features)?\s*end[- ]to[- ]end/gi, /מקצה\s*לקצה|end[- ]to[- ]end/i],
+  [/(?:יכולת\s+)?(?:עבודה|עבודת)\s+ב?צוות|team\s*(?:player|work)/gi, /הדרכת\s*הצוות|trained\s+the\s+team/i],
+  [/(?:חשיבה|ראייה|ראיה)\s+(?:מערכתית|ארכיטקטונית)|system(?:s|ic)?\s+thinking/gi, /ארכיטקטור|architect/i],
+];
+const WAYS_WORDS = new Set(["יכולת", "יכולות", "גבוהה", "טובה", "מוכחת", "חובה", "ability", "able", "proven", "strong", "to", "and", "with", "must", "the", "work"]);
+// A personal quality, not a professional requirement (28.12.2026): the candidate may well work that way and only not
+// have written it, so it never lowers the fit; the card says to add it to the resume if it is true. Not a line that also
+// asks for experience, years, knowledge, a degree, a clearance, being available, managing a team, or names a technology.
+const PERSONAL = /עצמאי|חשיבה|ראי+ה (?:מערכתית|רחבה)|פתרון (?:בעיות|תקלות)|לפתור בעיות|תקשורת (?:בין|טובה|מצוינת|גבוהה)|(?:כישורי|יכולת|יכולות) תקשורת|לתקשר|יחסי אנוש|בינאישי|(?:עבודה|עבודת) ב?צוות|ובצוות|(?:מול|עם) ממשקים|ממשקים (?:רבים|מרובים)|למידה|ללמוד|הסתגלות|תשומת לב|ירידה לפרטים|סדר וארגון|ראש גדול|מוטיבציה|יוזמה|יוזמת|סקרנות|יסודיות|אחריות (?:אישית|גבוהה)|תחת לחץ|ריבוי משימות|להבין (?:את )?צרכי|משימות מקצה לקצה|independen|problem[- ]solv|communicator|\bcommunicate\b|communication skills|(?:clear|strong|excellent|effective|good|great) communication|interpersonal|team[- ](?:player|oriented|mindset)|teamwork|collaborat|ownership|accountab|analytical|curio(?:us|sity)|mindset|self[- ](?:motivated|starter|driven|learner)|adaptab|attention to detail|under pressure|empathy|proactive|stakeholders|fast learner|quick learner/iu;
+const PROFESSIONAL = /ניסיון|נסיון|שנות|שנים|ידע(?![א-ת])|היכרות|תואר|השכלה|סיווג|נכונות|זמינות|(?:ניהול|הובלת|ראש) (?:ה)?צוות|experience|years?\b|knowledge|familiar|proficien|degree|clearance|willing|availab|mentor|(?:lead(?:ing)?|manag(?:e|ing)) (?:a |the )?(?:team|people|engineers|developers)|team of/i;
+function isPersonal(line) {
+  // A long paragraph is about the company or the job, not one quality.
+  return line.length <= 300 && PERSONAL.test(line) && !PROFESSIONAL.test(line) && !findSkills(line).some((name) => familyOf(name) !== "spoken");
+}
+
+/** What of the resume shows a line that asks only for such ways of working, or "" (not one, or not all of it shown). */
+function wayShown(line, resumeText) {
+  let rest = line;
+  const shown = [];
+  for (const [asked, shows] of WAYS) {
+    const without = rest.replace(asked, " ");
+    if (without === rest) continue;
+    const proof = (resumeText ?? "").match(shows)?.[0];
+    if (!proof) return "";
+    rest = without;
+    shown.push(proof.replace(/\s+/g, " "));
+  }
+  const others = rest.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !WAYS_WORDS.has(word) && !WAYS_WORDS.has(bare(word)));
+  return shown.length && !others.length ? shown.join(", ") : "";
+}
+
 // The technologies a requirement names: in a Hebrew line a lowercase English word ("winforms") is one too, "Ownership" isn't.
 // A name of a few words is one ("Design Patterns", "SQL Server"): a word of it is a name, or it is one of these.
 const PHRASES = /^(?:Design Patterns|Clean Code|Machine Learning|Deep Learning|Unit Tests?|Code Reviews?|Object Oriented|OOP Design)$/i;
@@ -311,6 +349,9 @@ function tidy(answer, resumeText, req, years, postingText) {
     const line = lines[item.n - 1] ?? requirement;
     if (item.status !== "met" && yearsMet(line, years)) return { ...item, requirement, status: "met", evidence: `${years} שנות ניסיון` };
     if (item.status !== "met" && engineer && /הנדסאי/.test(line)) return { ...item, requirement, status: "met", evidence: engineer };
+    const way = item.status === "met" ? "" : wayShown(line, resumeText);
+    if (way) return { ...item, requirement, status: "met", evidence: `בקורות החיים: ${way}` };
+    if (item.status !== "met" && isPersonal(line)) return { ...item, requirement, status: "unwritten", evidence: "לא מוריד ניקוד. אם זה נכון לגבייך, כדאי להוסיף לקורות החיים" };
     const there = coveredByResume(line, resumeText);
     const leads = /הובל|ניהול|ראש צוות|הנחי|lead|manag|mentor/i.test(line);
     // "ניסיון בעבודה מול SQL Server", "missing", while the resume names SQL Server: met (partly for a line about leading).
@@ -355,6 +396,8 @@ function tidy(answer, resumeText, req, years, postingText) {
       // "פערים" alone: the model wrote the heading instead of a gap.
       .filter(({ gap }) => gap.trim() && !/^(?:ה?פערים?|gaps?|אין|none)[.:]?$/i.test(gap.trim()))
       .filter(({ gap }) => !PLACEHOLDER.test(gap) && !coveredByResume(gap, resumeText) && (!metElsewhere(gap, metTexts({ requirements: checked }, lines)) || lacks(gap)) && !yearsMet(gap, years))
+      // A personal quality is said beside its line, not as a gap to close.
+      .filter(({ gap }) => !isPersonal(gap))
       .filter(({ gap }) => !(educationMet && /השכלה|תואר|הנדסאי|degree/i.test(gap)))
       // A gap naming nothing the posting names ("CI/CD" for a posting without it): not about this job.
       .filter(({ gap }) => !postingText || !englishTerms(gap).filter(techLike).length || englishTerms(gap).filter(techLike).some((term) => inResume(term, postingText)))

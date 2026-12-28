@@ -241,6 +241,7 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 .req.met .req-mark { color: var(--good); }
 .req.partly .req-mark { color: var(--mid); }
 .req.missing .req-mark { color: var(--low); }
+.req.unwritten .req-mark { color: var(--mid); }
 .req-why { flex-basis: 100%; padding-inline-start: calc(1.3em + 8px); color: var(--muted); font-size: 12px; }
 .ai { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--accent-soft); }
 .ai h3 { margin-top: 0; }
