@@ -38,6 +38,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 let scanning = false;
 
+/**
+ * Saved jobs whose facts an older version of the extension read (FACTS_VERSION) are read again from their saved text,
+ * also ones whose site can't be read now. In small parts, so the worker isn't held; nothing to do on most scans.
+ */
+async function refreshFacts() {
+  const { jobs } = await getJobsAndTracks();
+  const stale = [...jobs.values()].filter((job) => job.facts?.version !== FACTS_VERSION);
+  for (let i = 0; i < stale.length; i += 100) {
+    await saveJobs(stale.slice(i, i + 100).map((job) => ({ ...job, facts: extractFacts(job) })));
+  }
+}
+
 async function scan() {
   if (scanning) return;
   scanning = true;
@@ -51,6 +63,7 @@ async function scan() {
   // Jobs new in this scan from sources that had jobs before: for "הגשה אוטומטית ברקע" (lib/auto-apply.js).
   const fresh = [];
   try {
+    await refreshFacts().catch((error) => console.warn("facts", error));
     const settings = await getSettings();
     // The two shared sheets, as last read from the links in the settings (company names, terms, rank).
     await useStoredSheet().catch((error) => console.warn("sheets", error));
