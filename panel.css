@@ -292,6 +292,16 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 .apply-later li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .apply-later .later-actions { display: flex; gap: 6px; margin-top: 6px; }
 .apply-later .later-actions button { padding: 4px 10px; font-size: 12.5px; }
+/* "שליחה לכל המתאימות" (bulk-apply-panel.js) */
+.bulk-apply { padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); font-size: 13px; }
+.bulk-apply > button { width: 100%; }
+.bulk-apply p { margin: 0 0 6px; }
+.bulk-apply ul { max-height: 300px; overflow-y: auto; margin: 0 0 8px; }
+.bulk-apply li { padding: 6px 0; border-top: 1px solid var(--line); }
+.bulk-apply li label { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-weight: normal; }
+.bulk-apply li input { flex: none; width: auto; margin-top: 3px; }
+.bulk-apply summary { cursor: pointer; margin-bottom: 6px; }
+.bulk-apply .bulk-actions { display: flex; gap: 6px; margin-bottom: 8px; }
 /* The source tabs under the decks (source-tabs.js): smaller, and they wrap in a narrow panel. */
 .tabs.sources { flex-wrap: wrap; margin-top: -4px; }
 .tabs.sources button { flex: 1 1 auto; font-size: 11.5px; padding: 5px 6px; }

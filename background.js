@@ -7,7 +7,7 @@ import { BOARD_SOURCES, STALE_DAYS, leftOutOfBoard, readBoard } from "./lib/job-
 import { groupSources, readGroup } from "./lib/groups.js";
 import { scanIndeed } from "./lib/indeed-scan.js";
 import { scanDuallin } from "./lib/duallin-scan.js";
-import { autoApply, openNotice, popupsOn } from "./lib/auto-apply.js";
+import { autoApply, bulkApply, openNotice, popupsOn } from "./lib/auto-apply.js";
 import { readCompany, siteJobs } from "./lib/sources.js";
 import { useStoredSheet } from "./lib/sheet-copy.js";
 import {
@@ -30,6 +30,8 @@ chrome.alarms.onAlarm.addListener(() => scan());
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.type === "scan") scan();
   if (message.type === "badge") updateBadge();
+  // "שליחה לכל המתאימות" in the panel (bulk-apply-panel.js): the jobs she left ticked.
+  if (message.type === "bulk-apply") bulkApply(message.ids).catch((error) => console.warn("bulk-apply", error)).finally(updateBadge);
   if (message.type === "follow") {
     follow(message.company, message.tabId).then(reply, (error) => reply({ error: error.message }));
     return true; // the reply comes later

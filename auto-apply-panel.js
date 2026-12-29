@@ -11,7 +11,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const RESULT = { sent: "הוגש", held: "לא נשלח", failed: "האתר לא קיבל", unclear: "לא ברור אם נשלח", error: "לא נשלח", skipped: "כבר הגשת" };
-const siteNames = SITES.map(({ name }) => name).join(", ");
+const siteNames = SITES.filter(({ robot, account }) => !robot && !account).map(({ name }) => name).join(", ");
 
 const box = el("input", { type: "checkbox", id: "auto-apply-on" });
 // Every Chrome notification of the extension: new jobs on followed sites and applying in the background.

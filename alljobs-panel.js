@@ -2,7 +2,8 @@
 // "הגשת מועמדות" sends the account's default file by itself, so it is never pressed. Instead the pencil next
 // to it opens the site's window, the file the card recommends is chosen there by name (the user uploads
 // the extension's resumes to her AllJobs account under the same file names), and the box that passes her details to other
-// employers stays unchecked (see lib/alljobs-apply.js). She presses "הגש מועמדות" herself; when the page
+// employers stays unchecked (see lib/alljobs-apply.js). Here she presses "הגש מועמדות" herself
+// (only "שליחה לכל המתאימות" presses it for her, applyOnAlljobs in lib/auto-apply.js); when the page
 // shows that the CV went through, the job is tracked as applied.
 import { alljobsFill, alljobsState } from "./lib/alljobs-apply.js";
 import { APPLIED_STATUSES, getJobsAndTracks, jobCopy, saveTrack } from "./lib/store.js";

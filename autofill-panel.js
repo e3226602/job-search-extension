@@ -277,6 +277,11 @@ async function fill(opened = null) {
   try {
     [{ result: report }] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [best.frameId] }, func: autofill, args: [{ ...details, consent: autoSend }, file, true] });
   } catch (error) {
+    // The tab was closed while its form was being filled: nothing is wrong, and there is nothing to try again.
+    if (!(await chrome.tabs.get(tab.id).catch(() => null))) {
+      showMessage("הלשונית נסגרה באמצע המילוי, ולכן הטופס לא מולא ולא נשלח.");
+      return true;
+    }
     console.error(error);
     showMessage("המילוי נכשל. אפשר לרענן את הדף ולנסות שוב.");
     return false;
