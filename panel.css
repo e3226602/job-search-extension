@@ -287,6 +287,7 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* Jobs the background apply could not send, under the "today" line (auto-apply-panel.js) */
 .apply-later { background: var(--card); border-bottom: 1px solid var(--line); }
 .apply-later summary { padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--mid, var(--text-2)); }
+.apply-later > .hint { margin: 0; padding: 0 12px 6px; }
 .apply-later ul { padding: 0 12px 8px; max-height: 320px; overflow-y: auto; }
 .apply-later li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .apply-later .later-actions { display: flex; gap: 6px; margin-top: 6px; }

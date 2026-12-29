@@ -1,6 +1,7 @@
 // The settings of "הגשה אוטומטית ברקע" (lib/auto-apply.js) and what it did lately. Its own section in the
 // settings, placed before "מה לחפש", so panel.html and panel.js stay as they are. Saved on each change.
 import { AUTO_APPLY_KEY, AUTO_LATER_KEY, AUTO_LOG_KEY, POPUPS_KEY, SITES, getAutoApply, popupsOn } from "./lib/auto-apply.js";
+import { openWaiting } from "./autofill-panel.js";
 import { getApplicant, getResumes } from "./lib/store.js";
 
 function el(tag, props = {}, ...children) {
@@ -40,6 +41,7 @@ function drawHint(state) {
     "משרה שכדאי קודם להתאים אליה את קורות החיים לא נשלחת לבד. " +
     "התוסף פותח אותה בלשונית ברקע, ממלא את הפרטים ומצרף את קורות החיים המומלצים, ושולח רק אם לא נשאר שדה חובה ריק, " +
     "אין \"אני לא רובוט\", ולא הגשת כבר לאותה משרה (גם לא דרך חברה אחרת). " +
+    "כשנשאר רק לסמן \"אני לא רובוט\", הטופס נשאר מלא בלשונית והמשרה מחכה ברשימה \"ממתינות לסימון שלך\". " +
     "תיבות סימון שהן חובה (מדיניות פרטיות, \"ידוע לי ש...\", דיוור, העברת פרטים) מסומנות לבד. " +
     `עד ${state.perDay} הגשות ביום. כל הגשה נוספת למעקב ונספרת בשורת "היום". משרות שכבר היו לפני ההפעלה לא נשלחות. ` +
     "משרה מתאימה שלא אפשר היה לשלוח נשארת ברשימה \"מחכות לך\" שמתחת לשורת \"היום\", עם הסיבה, עד שמסמנים אותה במעקב.";
@@ -70,14 +72,18 @@ async function drawLog() {
 // ---------- Jobs tried and not sent: under the "today" line, until she tracks or removes them ----------
 
 const later = el("details", { id: "apply-later", className: "apply-later", hidden: true });
-document.getElementById("today-box")?.after(later);
+// Filled forms where only "אני לא רובוט" is left (29.12.2026): their own list, above the other one.
+const robot = el("details", { id: "robot-later", className: "apply-later", hidden: true, open: true });
+document.getElementById("today-box")?.after(robot, later);
 
 async function drawLater() {
   const { [AUTO_LATER_KEY]: entries = [] } = await chrome.storage.local.get(AUTO_LATER_KEY);
   const keys = entries.flatMap(({ job }) => [`track:${job}`, `job:${job}`]);
   const stored = keys.length ? await chrome.storage.local.get(keys) : {};
   // Not tracked in any way yet (applied, saved, skipped), and still open.
-  const waiting = entries.filter(({ job }) => !stored[`track:${job}`] && stored[`job:${job}`] && !stored[`job:${job}`].closed).reverse();
+  const left = entries.filter(({ job, unstored }) => !stored[`track:${job}`] && (stored[`job:${job}`] ? !stored[`job:${job}`].closed : unstored)).reverse();
+  drawRobot(left.filter((entry) => entry.robot));
+  const waiting = left.filter((entry) => !entry.robot);
   later.hidden = !waiting.length;
   if (!waiting.length) return later.replaceChildren();
   const open = later.open;
@@ -92,6 +98,21 @@ async function drawLater() {
     ))),
   );
   later.open = open;
+}
+
+function drawRobot(waiting) {
+  robot.hidden = !waiting.length;
+  robot.replaceChildren(
+    el("summary", {}, `ממתינות לסימון שלך: ${waiting.length}`),
+    el("p", { className: "hint" }, "הטופס מוכן. נשאר לסמן \"אני לא רובוט\" ולשלוח."),
+    el("ul", { className: "plain" }, ...waiting.map((entry) => el("li", { dir: "auto" },
+      el("div", {}, el("b", {}, entry.title), entry.company ? ` (${entry.company})` : ""),
+      el("div", { className: "hint" }, time(entry.time)),
+      el("div", { className: "later-actions" },
+        el("button", { type: "button", className: "primary", onclick: () => openWaiting(entry) }, "לסימון ולשליחה"),
+        el("button", { type: "button", onclick: () => removeLater(entry.job) }, "הסרה מהרשימה")),
+    ))),
+  );
 }
 
 async function removeLater(job) {

@@ -1,8 +1,9 @@
 // The panel's part in filling in application forms: the applicant's details in the settings,
 // and the "מילוי הטופס" button with its report. The form is sent only with "שליחה אוטומטית"
 // on, when nothing required is left, after a countdown the user can stop.
-import { autofill, focusFrame, focusJob, openForm, pressSend } from "./lib/autofill.js";
-import { appliedBefore, detailsOf, reasonsNotToSend, statesOf, watchSending } from "./lib/apply-shared.js";
+import { autofill, focusFrame, focusJob, openForm, pressSend, showRobotCheck } from "./lib/autofill.js";
+import { addLater, waitingTab } from "./lib/auto-apply.js";
+import { appliedBefore, detailsOf, onlyRobotLeft, reasonsNotToSend, statesOf, watchSending } from "./lib/apply-shared.js";
 import { fillAlljobs, isAlljobsPage } from "./alljobs-panel.js";
 import { fillDrushim, isDrushimPage } from "./drushim-panel.js";
 import { answerOpen } from "./form-ai.js";
@@ -291,6 +292,7 @@ async function fill(opened = null) {
     if (await answerOpen({ tab, frameId: best.frameId, report, pick, details, status }) || report.aiNote) notice = renderReport(report, pick, autoSend);
   }
   const state = autoSend ? await sendIfReady({ tab, frameId: best.frameId, report, found, pick, notice }) : "";
+  if (state === undefined || state === "") await waitForRobotCheck({ tab, frameId: best.frameId, report, found, pick, notice, list: !opened?.checked });
   // Not sent by the extension, or not clear: follows the page, for when she sends it herself (sent-watch.js).
   if (state !== "sent") {
     const askNow = state === "gone" ? "התוסף לחץ על השליחה, והטופס כבר לא בדף, אבל לא הופיעה הודעה שהמועמדות התקבלה."
@@ -298,6 +300,37 @@ async function fill(opened = null) {
     watchSent({ tabId: tab.id, found, details, askNow }).catch((error) => console.error(error));
   }
   return true;
+}
+
+// ---------- "אני לא רובוט": hers to tick ----------
+
+/** Only the robot check is left: brings her to it, and keeps the job in "ממתינות לסימון שלך" (auto-apply-panel.js). */
+async function waitForRobotCheck({ tab, frameId, report, found, pick, notice, list }) {
+  if (!onlyRobotLeft(report, pick) || (await appliedBefore(found.job))) return;
+  const formState = (await statesOf(tab.id)).find((frame) => frame.frameId === frameId)?.result;
+  if (formState?.invalid) return;
+  await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: showRobotCheck }).catch(() => {});
+  notice.className = "notice";
+  notice.replaceChildren(el("b", {}, "הטופס מוכן. "), "נשאר רק לסמן \"אני לא רובוט\" (מסומן בדף במסגרת כתומה) ולשלוח.");
+  if (!list || !found.job) return;
+  const { url = tab.url } = (await chrome.tabs.get(tab.id).catch(() => null)) ?? {};
+  await addLater(found.job, "held", "בטופס יש בדיקת \"אני לא רובוט\"", { robot: true, tabId: tab.id, host: new URL(url).hostname, unstored: !found.stored });
+}
+
+/** From the list: goes to the tab where the filled form waits, or opens the job and fills it again. */
+export async function openWaiting(entry) {
+  const tab = await waitingTab(entry);
+  if (!tab) {
+    const added = await chrome.tabs.create({ url: entry.url, active: true });
+    opened.set(added.id, { jobId: entry.job, find: "", runs: 0, busy: false });
+    return;
+  }
+  const { jobs } = await getJobsAndTracks();
+  const job = jobs.get(entry.job);
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  // Filled in the background, so nothing follows it yet: once she sends it, the job is tracked (sent-watch.js).
+  if (job) watchSent({ tabId: tab.id, found: { job, stored: true }, details: detailsOf(await getApplicant(), (await getSettings()).years) }).catch((error) => console.error(error));
 }
 
 // ---------- Sending, with "שליחה אוטומטית" on ----------
