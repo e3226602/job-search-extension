@@ -1,8 +1,8 @@
 // The panel's part in filling in application forms: the applicant's details in the settings,
 // and the "מילוי הטופס" button with its report. The form is sent only with "שליחה אוטומטית"
 // on, when nothing required is left, after a countdown the user can stop.
-import { autofill, focusFrame, focusJob, openForm, pressSend, showRobotCheck } from "./lib/autofill.js";
-import { addLater, waitingTab } from "./lib/auto-apply.js";
+import { autofill, focusFrame, focusJob, openForm, pressSend, robotState, showRobotCheck } from "./lib/autofill.js";
+import { AUTO_LATER_KEY, addLater, showTab, waitingTab } from "./lib/auto-apply.js";
 import { appliedBefore, detailsOf, onlyRobotLeft, reasonsNotToSend, statesOf, watchSending } from "./lib/apply-shared.js";
 import { fillAlljobs, isAlljobsPage } from "./alljobs-panel.js";
 import { fillDrushim, isDrushimPage } from "./drushim-panel.js";
@@ -194,6 +194,7 @@ export function askAccess() {
  */
 async function fill(opened = null) {
   pendingSend?.stop("מילוי הטופס שוב");
+  for (const watch of tickWatches.values()) if (watch.tabId === (opened?.tab ?? shownTab)?.id) watch.stopped = true;
   // Chrome lets an extension ask for access only right after a click, before anything is awaited.
   // A site allowed once (here or through "מעקב") is not asked about again. A card's button asked already.
   const asking = opened ? null : askAccess();
@@ -292,29 +293,122 @@ async function fill(opened = null) {
     if (await answerOpen({ tab, frameId: best.frameId, report, pick, details, status }) || report.aiNote) notice = renderReport(report, pick, autoSend);
   }
   const state = autoSend ? await sendIfReady({ tab, frameId: best.frameId, report, found, pick, notice }) : "";
-  if (state === undefined || state === "") await waitForRobotCheck({ tab, frameId: best.frameId, report, found, pick, notice, list: !opened?.checked });
+  if (state === undefined || state === "") await waitForRobotCheck({ tab, frameId: best.frameId, report, found, pick, notice, list: !opened?.checked, details });
   // Not sent by the extension, or not clear: follows the page, for when she sends it herself (sent-watch.js).
   if (state !== "sent") {
-    const askNow = state === "gone" ? "התוסף לחץ על השליחה, והטופס כבר לא בדף, אבל לא הופיעה הודעה שהמועמדות התקבלה."
-      : state === "unknown" ? "התוסף לחץ על השליחה, אבל הטופס עדיין בדף ולא הופיעה הודעת תודה." : "";
-    watchSent({ tabId: tab.id, found, details, askNow }).catch((error) => console.error(error));
+    watchSent({ tabId: tab.id, found, details, askNow: ASK_NOW[state] ?? "" }).catch((error) => console.error(error));
   }
   return true;
 }
 
+// Why to ask "שלחת?" after the extension pressed the button and couldn't tell what happened.
+const ASK_NOW = {
+  gone: "התוסף לחץ על השליחה, והטופס כבר לא בדף, אבל לא הופיעה הודעה שהמועמדות התקבלה.",
+  unknown: "התוסף לחץ על השליחה, אבל הטופס עדיין בדף ולא הופיעה הודעת תודה.",
+};
+
 // ---------- "אני לא רובוט": hers to tick ----------
 
+const TICK_LIMIT_MS = 60 * 60_000;
+const tickWatches = new Map(); // tab id -> { tabId, pressed, stopped }: forms that wait for her tick
+
+const tickText = () => [el("b", {}, "הטופס מוכן. "), $("auto-send").checked
+  ? `נשאר רק לסמן "אני לא רובוט" (מסומן בדף במסגרת כתומה). אחרי הסימון הטופס יישלח לבד, עם ספירה של ${SEND_DELAY} שניות שאפשר לעצור.`
+  : "נשאר רק לסמן \"אני לא רובוט\" (מסומן בדף במסגרת כתומה) ולשלוח."];
+
+/**
+ * Waits for her to tick the robot check, and with "שליחה אוטומטית" on sends the form then, after the usual countdown
+ * (her request, 29.12.2026). Only while its tab is the open one. Ends for good when she stops the countdown or
+ * presses send herself, so that a form is never sent twice.
+ */
+async function sendAfterTick({ tab, frameId, found, details }) {
+  if (tickWatches.has(tab.id)) tickWatches.get(tab.id).stopped = true;
+  const watch = { tabId: tab.id, pressed: false, stopped: false };
+  tickWatches.set(tab.id, watch);
+  let notice = null;
+  // The report is cleared when she moves to another tab: written again when she is back.
+  const show = (now, ...content) => {
+    if (!notice?.isConnected) {
+      notice = $("fill-report").querySelector(".notice") ?? el("p");
+      if (!notice.isConnected) $("fill-report").replaceChildren(notice);
+      shownTab = now;
+      reportPage = pageKey(now);
+      $("autofill").hidden = false;
+    }
+    notice.className = "notice";
+    notice.replaceChildren(...content);
+  };
+  const read = async () => (await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: robotState }).catch(() => []))[0]?.result;
+  const end = Date.now() + TICK_LIMIT_MS;
+  let gone = 0;
+  try {
+    while (Date.now() < end && !watch.stopped) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const now = await chrome.tabs.get(tab.id).catch(() => null);
+      if (!now) return;
+      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (active?.id !== tab.id || sending || pendingSend) continue;
+      const state = await read();
+      gone = state?.there ? 0 : gone + 1;
+      if (gone >= 3) return;
+      if (!state?.there || watch.stopped) continue;
+      if (watch.pressed && state.ticked) return; // she is sending it herself
+      watch.pressed = false;
+      if (!state.ticked || !$("auto-send").checked) {
+        show(now, ...tickText());
+        continue;
+      }
+      const before = await appliedBefore(found.job);
+      if (before) return show(now, `הטופס לא נשלח אוטומטית: ${before}.`);
+      const states = await statesOf(tab.id);
+      if (states.find((frame) => frame.frameId === frameId)?.result?.invalid) {
+        show(now, "הריבוע סומן, אבל האתר מסמן בטופס שדות שלא מולאו כראוי. אחרי שמתקנים הטופס יישלח לבד.");
+        continue;
+      }
+      show(now, "");
+      const label = states.find((frame) => frame.frameId === frameId)?.result?.sendLabel || "שליחה";
+      await logSend(found.job, now, "countdown", "after her tick");
+      if (!(await countdown(notice, label, "הריבוע סומן."))) {
+        await logSend(found.job, now, "stopped", stopWhy);
+        if (watch.stopped || watch.pressed) return;
+        if (/^מעבר ללשונית/.test(stopWhy)) continue; // back on this tab, it counts again
+        return show(now, "השליחה בוטלה. הטופס מולא ולא נשלח.");
+      }
+      const last = await read();
+      if (watch.stopped || watch.pressed) return;
+      if (!last?.there || !last.ticked) {
+        show(now, "הסימון פג תוקף לפני השליחה. צריך לסמן שוב.");
+        continue;
+      }
+      const outcome = await pressAndWatch({ tab: now, frameId, found, notice, states });
+      if (ASK_NOW[outcome]) watchSent({ tabId: tab.id, found, details, askNow: ASK_NOW[outcome] }).catch((error) => console.error(error));
+      return;
+    }
+  } finally {
+    if (tickWatches.get(tab.id) === watch) tickWatches.delete(tab.id);
+  }
+}
+
+// She pressed the form's send button herself (listenForSend in sent-watch.js): the extension doesn't press it too.
+chrome.runtime.onMessage.addListener((message, sender) => {
+  const watch = message.type === "form-pressed" && tickWatches.get(sender.tab?.id);
+  if (!watch) return;
+  watch.pressed = true;
+  pendingSend?.stop("נשלח ביד");
+});
+
 /** Only the robot check is left: brings her to it, and keeps the job in "ממתינות לסימון שלך" (auto-apply-panel.js). */
-async function waitForRobotCheck({ tab, frameId, report, found, pick, notice, list }) {
+async function waitForRobotCheck({ tab, frameId, report, found, pick, notice, list, details }) {
   if (!onlyRobotLeft(report, pick) || (await appliedBefore(found.job))) return;
   const formState = (await statesOf(tab.id)).find((frame) => frame.frameId === frameId)?.result;
   if (formState?.invalid) return;
   await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: showRobotCheck }).catch(() => {});
   notice.className = "notice";
-  notice.replaceChildren(el("b", {}, "הטופס מוכן. "), "נשאר רק לסמן \"אני לא רובוט\" (מסומן בדף במסגרת כתומה) ולשלוח.");
+  notice.replaceChildren(...tickText());
+  if (list) sendAfterTick({ tab, frameId, found, details }).catch((error) => console.error(error));
   if (!list || !found.job) return;
   const { url = tab.url } = (await chrome.tabs.get(tab.id).catch(() => null)) ?? {};
-  await addLater(found.job, "held", "בטופס יש בדיקת \"אני לא רובוט\"", { robot: true, tabId: tab.id, host: new URL(url).hostname, unstored: !found.stored });
+  await addLater(found.job, "held", "בטופס יש בדיקת \"אני לא רובוט\"", { robot: true, tabId: tab.id, frameId, host: new URL(url).hostname, unstored: !found.stored });
 }
 
 /** From the list: goes to the tab where the filled form waits, or opens the job and fills it again. */
@@ -325,13 +419,27 @@ export async function openWaiting(entry) {
     opened.set(added.id, { jobId: entry.job, find: "", runs: 0, busy: false });
     return;
   }
-  const { jobs } = await getJobsAndTracks();
-  const job = jobs.get(entry.job);
-  await chrome.tabs.update(tab.id, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
-  // Filled in the background, so nothing follows it yet: once she sends it, the job is tracked (sent-watch.js).
-  if (job) watchSent({ tabId: tab.id, found: { job, stored: true }, details: detailsOf(await getApplicant(), (await getSettings()).years) }).catch((error) => console.error(error));
+  await showTab(tab);
+  await followWaiting(entry.job, tab.id);
 }
+
+/** Filled in the background, so nothing follows it yet: once she sends it, the job is tracked (sent-watch.js). */
+async function followWaiting(jobId, tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || tickWatches.has(tabId)) return; // filled from the panel, and followed since
+  const found = await jobOfTab(tab, jobId);
+  if (!found.job) return;
+  const details = detailsOf(await getApplicant(), (await getSettings()).years);
+  watchSent({ tabId, found, details }).catch((error) => console.error(error));
+  const { [AUTO_LATER_KEY]: later = [] } = await chrome.storage.local.get(AUTO_LATER_KEY);
+  const entry = later.find((one) => one.job === jobId && one.tabId === tabId);
+  if (entry?.robot) sendAfterTick({ tab, frameId: entry.frameId ?? 0, found, details }).catch((error) => console.error(error));
+}
+
+// The same form, opened by a click on its notification (openNotice in lib/auto-apply.js).
+chrome.runtime.onMessage.addListener((message) => {
+  if (message.type === "waiting-opened") followWaiting(message.job, message.tabId).catch((error) => console.error(error));
+});
 
 // ---------- Sending, with "שליחה אוטומטית" on ----------
 
@@ -341,15 +449,15 @@ let stopWhy = ""; // why the last countdown stopped, for sendLog
 let sending = false; // while the form is sent its page may change, and the report stays
 
 /** Counts down on screen. Resolves to true when the time is up, false when stopped. */
-function countdown(notice, label) {
+function countdown(notice, label, why = "לא נשאר שדה חובה ריק.") {
   pendingSend?.stop("ספירה חדשה");
   return new Promise((resolve) => {
     let left = SEND_DELAY;
     const text = el("span");
-    const draw = () => (text.textContent = `לא נשאר שדה חובה ריק. הטופס יישלח בעוד ${left} שניות (בכפתור "${label}"). `);
-    const finish = (go, why = "") => {
+    const draw = () => (text.textContent = `${why} הטופס יישלח בעוד ${left} שניות (בכפתור "${label}"). `);
+    const finish = (go, reason = "") => {
       clearInterval(timer);
-      stopWhy = why;
+      stopWhy = reason;
       pendingSend = null;
       resolve(go);
     };
@@ -399,7 +507,11 @@ async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
     notice.className = "notice";
     return void notice.replaceChildren("השליחה בוטלה. הטופס מולא ולא נשלח.");
   }
+  return pressAndWatch({ tab, frameId, found, notice, states });
+}
 
+/** Presses "send", watches what the site shows and reports it. Returns the outcome's state, or undefined when nothing was pressed. */
+async function pressAndWatch({ tab, frameId, found, notice, states }) {
   sending = true;
   try {
     notice.className = "notice";

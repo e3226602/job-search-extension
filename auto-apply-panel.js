@@ -2,7 +2,7 @@
 // settings, placed before "מה לחפש", so panel.html and panel.js stay as they are. Saved on each change.
 import { AUTO_APPLY_KEY, AUTO_LATER_KEY, AUTO_LOG_KEY, POPUPS_KEY, SITES, getAutoApply, popupsOn } from "./lib/auto-apply.js";
 import { openWaiting } from "./autofill-panel.js";
-import { getApplicant, getResumes } from "./lib/store.js";
+import { APPLIED_STATUSES, getApplicant, getResumes } from "./lib/store.js";
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -76,12 +76,16 @@ const later = el("details", { id: "apply-later", className: "apply-later", hidde
 const robot = el("details", { id: "robot-later", className: "apply-later", hidden: true, open: true });
 document.getElementById("today-box")?.after(robot, later);
 
-async function drawLater() {
+/** Tried and not sent, not tracked in any way yet, and still open. The newest first. */
+async function leftToSend() {
   const { [AUTO_LATER_KEY]: entries = [] } = await chrome.storage.local.get(AUTO_LATER_KEY);
   const keys = entries.flatMap(({ job }) => [`track:${job}`, `job:${job}`]);
   const stored = keys.length ? await chrome.storage.local.get(keys) : {};
-  // Not tracked in any way yet (applied, saved, skipped), and still open.
-  const left = entries.filter(({ job, unstored }) => !stored[`track:${job}`] && (stored[`job:${job}`] ? !stored[`job:${job}`].closed : unstored)).reverse();
+  return entries.filter(({ job, unstored }) => !stored[`track:${job}`] && (stored[`job:${job}`] ? !stored[`job:${job}`].closed : unstored)).reverse();
+}
+
+async function drawLater() {
+  const left = await leftToSend();
   drawRobot(left.filter((entry) => entry.robot));
   const waiting = left.filter((entry) => !entry.robot);
   later.hidden = !waiting.length;
@@ -104,15 +108,60 @@ function drawRobot(waiting) {
   robot.hidden = !waiting.length;
   robot.replaceChildren(
     el("summary", {}, `ממתינות לסימון שלך: ${waiting.length}`),
-    el("p", { className: "hint" }, "הטופס מוכן. נשאר לסמן \"אני לא רובוט\" ולשלוח."),
+    el("p", { className: "hint" }, "הטופס מוכן. נשאר לסמן \"אני לא רובוט\". כש\"שליחה אוטומטית\" דלוקה הטופס נשלח אחרי הסימון, ואז עוברים למשרה הבאה."),
     el("ul", { className: "plain" }, ...waiting.map((entry) => el("li", { dir: "auto" },
       el("div", {}, el("b", {}, entry.title), entry.company ? ` (${entry.company})` : ""),
       el("div", { className: "hint" }, time(entry.time)),
       el("div", { className: "later-actions" },
-        el("button", { type: "button", className: "primary", onclick: () => openWaiting(entry) }, "לסימון ולשליחה"),
+        el("button", { type: "button", className: "primary", onclick: () => goTo(entry) }, "לסימון ולשליחה"),
         el("button", { type: "button", onclick: () => removeLater(entry.job) }, "הסרה מהרשימה")),
     ))),
   );
+}
+
+// ---------- On to the next one, after a form of this list was sent (her request, 29.12.2026) ----------
+
+const NEXT_SECONDS = 4;
+const visited = new Set(); // opened since the panel was opened: one that couldn't be sent isn't opened again and again
+const nextBox = el("div", { id: "robot-next", className: "notice", hidden: true });
+robot.before(nextBox);
+let stopNext = null;
+
+function goTo(entry) {
+  stopNext?.();
+  visited.add(entry.job);
+  return openWaiting(entry).catch((error) => console.error(error));
+}
+
+const activeTab = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+
+/** Shows which job is next, and goes to it unless she stays or has moved to another tab. */
+async function goToNext(fromTab) {
+  const next = (await leftToSend()).find((entry) => entry.robot && !visited.has(entry.job));
+  if (!next || (await activeTab()) !== fromTab) return;
+  stopNext?.();
+  const timer = setTimeout(async () => {
+    stopNext?.();
+    if ((await activeTab()) === fromTab) goTo(next);
+  }, NEXT_SECONDS * 1000);
+  stopNext = () => {
+    clearTimeout(timer);
+    nextBox.hidden = true;
+    stopNext = null;
+  };
+  nextBox.replaceChildren(`עוד ${NEXT_SECONDS} שניות עוברים למשרה הבאה: `, el("bdi", {}, next.title), " ", el("button", { type: "button", onclick: () => stopNext?.() }, "להישאר כאן"));
+  nextBox.hidden = false;
+}
+
+const isApplied = (track) => Boolean(track && APPLIED_STATUSES.includes(track.status));
+
+/** A job of the robot list was just marked as applied, while its tab is the open one. */
+async function afterApplied(changes) {
+  const applied = Object.keys(changes).filter((key) => key.startsWith("track:") && isApplied(changes[key].newValue) && !isApplied(changes[key].oldValue)).map((key) => key.slice(6));
+  if (!applied.length) return;
+  const { [AUTO_LATER_KEY]: entries = [] } = await chrome.storage.local.get(AUTO_LATER_KEY);
+  const tab = await activeTab();
+  if (entries.some((entry) => entry.robot && applied.includes(entry.job) && entry.tabId === tab)) await goToNext(tab);
 }
 
 async function removeLater(job) {
@@ -152,6 +201,7 @@ async function save() {
 for (const input of [box, score, perDay]) input.addEventListener("change", save);
 popups.addEventListener("change", () => chrome.storage.local.set({ [POPUPS_KEY]: popups.checked }));
 chrome.storage.onChanged.addListener((changes) => {
+  afterApplied(changes).catch((error) => console.error(error));
   if (changes[AUTO_LOG_KEY]) drawLog();
   if (changes[AUTO_LATER_KEY] || Object.keys(changes).some((key) => key.startsWith("track:"))) drawLater();
   if (changes[POPUPS_KEY]) popupsOn().then((on) => (popups.checked = on));

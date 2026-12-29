@@ -7,7 +7,7 @@ import { BOARD_SOURCES, STALE_DAYS, leftOutOfBoard, readBoard } from "./lib/job-
 import { groupSources, readGroup } from "./lib/groups.js";
 import { scanIndeed } from "./lib/indeed-scan.js";
 import { scanDuallin } from "./lib/duallin-scan.js";
-import { autoApply, popupsOn } from "./lib/auto-apply.js";
+import { autoApply, openNotice, popupsOn } from "./lib/auto-apply.js";
 import { readCompany, siteJobs } from "./lib/sources.js";
 import { useStoredSheet } from "./lib/sheet-copy.js";
 import {
@@ -172,7 +172,7 @@ async function notify(company, fresh) {
 }
 
 chrome.notifications.onClicked.addListener((id) => {
-  if (id.startsWith("new|")) chrome.tabs.create({ url: id.slice(4) });
+  openNotice(id).catch((error) => console.warn("notification", error));
   chrome.notifications.clear(id);
 });
 
