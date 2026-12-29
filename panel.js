@@ -137,7 +137,7 @@ async function renderScan() {
   if (!scan) $("scan-status").textContent = "";
   else if (scan.running) $("scan-status").textContent = `מחפש משרות: ${scan.done} מתוך ${scan.total} חברות`;
   else {
-    const failed = scan.failed.length ? ` לא נענו: ${scan.failed.join(", ")}.` : "";
+    const failed = scan.failed.length ? ` אתרים שלא הצלחתי לבדוק הפעם: ${scan.failed.join(", ")}.` : "";
     const time = new Date(scan.finishedAt).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
     $("scan-status").textContent = `${groups.filter(({ primary }) => !primary.closed).length} משרות בישראל${resumes.length ? `, ${decks.visible} מהן לפי ההגדרות שלך` : ""}. נבדק ${dayLabel(scan.finishedAt)} ב-${time}.${failed}`;
   }
