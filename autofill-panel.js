@@ -302,7 +302,7 @@ async function fill(opened = null) {
 
 // ---------- Sending, with "שליחה אוטומטית" on ----------
 
-const SEND_DELAY = 5; // seconds to look the form over, and to stop the sending
+const SEND_DELAY = 10; // seconds to look the form over, and to stop the sending
 let pendingSend = null; // the countdown on screen, to stop it when the page changes
 let stopWhy = ""; // why the last countdown stopped, for sendLog
 let sending = false; // while the form is sent its page may change, and the report stays
@@ -323,8 +323,9 @@ function countdown(notice, label) {
     const timer = setInterval(() => (--left > 0 ? draw() : finish(true)), 1000);
     pendingSend = { stop: (why) => finish(false, why) };
     draw();
-    notice.className = "notice";
-    notice.replaceChildren(text, el("button", { type: "button", className: "quiet", onclick: () => pendingSend?.stop("לחיצה על ביטול השליחה") }, "ביטול השליחה"));
+    notice.className = "notice countdown";
+    notice.replaceChildren(text, el("button", { type: "button", className: "dont-send", onclick: () => pendingSend?.stop("לחיצה על אל תשלח") }, "אל תשלח"));
+    notice.scrollIntoView({ block: "center" }); // the report above it may be long, and there are only seconds to press
   });
 }
 
@@ -368,6 +369,7 @@ async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
 
   sending = true;
   try {
+    notice.className = "notice";
     notice.replaceChildren("שולח…");
     const [{ result: pressed } = {}] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: pressSend }).catch(() => []);
     await logSend(found.job, tab, pressed ? "pressed" : "no-button");

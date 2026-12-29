@@ -235,6 +235,9 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 #fill-report .notice { margin-bottom: 0; }
 #fill-report .notice.sent { border-color: light-dark(#bbf7d0, #166534); background: light-dark(#f0fdf4, #0f2a1b); color: light-dark(#15803d, #86efac); }
 #fill-report .notice button { margin: 0; }
+#fill-report .notice.countdown { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#fill-report .notice .dont-send { flex: none; padding: 10px 16px; background: #dc2626; border-color: transparent; color: #fff; font-weight: 700; }
+#fill-report .notice .dont-send:hover { background: #b91c1c; color: #fff; }
 /* "שלחת?" (sent-watch.js) */
 .sent-ask { padding: 0 12px; }
 .sent-ask .row { gap: 12px; margin-top: 8px; }
