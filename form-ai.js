@@ -10,7 +10,7 @@
 import { holdAhead, releaseAhead } from "./ai-panel.js";
 import { fillAnswers } from "./lib/autofill.js";
 import { experienceRows } from "./lib/experience.js";
-import { findSkills } from "./lib/skills.js";
+import { findSkills, removedSkills } from "./lib/skills.js";
 import { getResumes, getSettings } from "./lib/store.js";
 import { languageOf } from "./lib/text.js";
 
@@ -88,7 +88,7 @@ export function byRules(question, facts) {
 export function factsOf(settings, resumes) {
   const total = settings.years === undefined || settings.years === null || settings.years === "" ? null : Number(settings.years);
   const skills = new Map();
-  for (const row of experienceRows(resumes, settings.skillActual ?? {})) {
+  for (const row of experienceRows(resumes, settings.skillActual ?? {}, removedSkills(settings))) {
     if (row.actual !== null) skills.set(row.skill, { years: row.actual, from: "לפי מה שכתבת בהגדרות" });
     else if (row.years) skills.set(row.skill, { years: row.years, from: "לפי העבודות בקורות החיים" });
   }

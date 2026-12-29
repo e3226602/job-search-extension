@@ -7,6 +7,7 @@
 import { getResumes, getSettings, saveSettings } from "./lib/store.js";
 import { experienceQuestions, experienceRows, linePrompt } from "./lib/experience.js";
 import { yearsInWords } from "./lib/depth.js";
+import { removedSkills } from "./lib/skills.js";
 
 const ANSWERS = "experienceAnswers"; // { [question id]: { text, at, line?: { en, he } } }
 const LANGUAGES = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
@@ -158,8 +159,9 @@ const status = (text) => statusLine && (statusLine.textContent = text);
 async function render(fresh = false) {
   if (!box) return;
   const [resumes, settings, answers] = await Promise.all([getResumes(), getSettings(), readAnswers()]);
-  const rows = experienceRows(resumes, settings.skillActual);
-  const questions = experienceQuestions(resumes);
+  const removed = removedSkills(settings);
+  const rows = experienceRows(resumes, settings.skillActual, removed);
+  const questions = experienceQuestions(resumes, removed);
   box.hidden = !resumes.length;
   const open = questions.filter(({ id }) => !answers[id]?.text);
   const summary = el("summary", {}, "הניסיון שלך לפי קורות החיים",
@@ -186,7 +188,10 @@ if (box) {
   render();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    const skillsOf = (value) => JSON.stringify([...removedSkills(value ?? {})]);
     if (changes.resumes) render(true);
+    // A skill taken off or put back under the resumes (panel.js).
+    else if (changes.settings && skillsOf(changes.settings.oldValue) !== skillsOf(changes.settings.newValue)) render();
     // Settings saved elsewhere (the form's own save) may carry other years; the answers are only written here.
     else if (changes.settings && !box.contains(document.activeElement)
       && JSON.stringify(changes.settings.newValue?.skillActual ?? {}) !== written) render();

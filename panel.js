@@ -865,11 +865,36 @@ async function renderSettings() {
   await renderHiddenCompanies(refresh);
 }
 
+/** The skills recognized in a resume, each with a ✕ that takes it off (in every version), and the ones taken off. */
+function skillParts(resume) {
+  const found = findSkills(resume.text);
+  if (!found.length) return [el("p", { className: "hint" }, "לא זוהו כישורים מוכרים. אפשר להוסיף אותם ב\"כישורים נוספים\"")];
+  const removed = new Set(settings.removedSkills);
+  const off = found.filter((name) => removed.has(name));
+  const chip = (name, isOff) => el("button", { type: "button", className: isOff ? "chip skill off" : "chip skill", dataset: { skill: name },
+    title: isOff ? "החזרה" : "הסרה: לא ייספר בהתאמה", ariaLabel: `${isOff ? "החזרה" : "הסרה"}: ${name}`, onclick: () => setSkillRemoved(name, !isOff) },
+    el("bdi", {}, name), isOff ? " ↩" : " ✕");
+  return [
+    el("p", { className: "hint" }, "זוהו (לחיצה על ✕ מסירה כישור שלא עבדת בו):"),
+    el("div", { className: "chips" }, ...found.filter((name) => !removed.has(name)).map((name) => chip(name, false))),
+    ...(off.length ? [el("p", { className: "hint" }, "הוסרו, ולא נספרים בהתאמה (לחיצה מחזירה):"), el("div", { className: "chips" }, ...off.map((name) => chip(name, true)))] : []),
+  ];
+}
+
+async function setSkillRemoved(name, remove) {
+  const saved = await getSettings();
+  const others = saved.removedSkills.filter((other) => other !== name);
+  await saveSettings({ ...saved, removedSkills: remove ? [...others, name] : others });
+  await refresh();
+  renderResumes();
+  chrome.runtime.sendMessage({ type: "badge" });
+}
+
 function renderResumes() {
   $("resumes").replaceChildren(
     ...resumes.map((resume, index) =>
       el("li", {},
-        el("div", {}, el("b", { dir: "auto" }, resume.name), el("p", { className: "hint" }, `זוהו: ${findSkills(resume.text).join(", ") || "לא זוהו כישורים מוכרים. אפשר להוסיף אותם ב\"כישורים נוספים\""}`)),
+        el("div", {}, el("b", { dir: "auto" }, resume.name), ...skillParts(resume)),
         el("div", { className: "row" },
           // The version sent when nothing decides: no job read on the page, or versions that fit equally (lib/matcher.js).
           button(resume.isDefault ? "✓ ברירת מחדל" : "ברירת מחדל", async () => {
@@ -912,7 +937,7 @@ async function addResume() {
     renderResumes();
   }
   const done = loaded.length === 1 ? "הקובץ נטען." : loaded.length ? `${loaded.length} קבצים נטענו.` : "";
-  $("resume-status").textContent = [done && `${done} כדאי לוודא שהכישורים זוהו נכון.`, ...failed].filter(Boolean).join(" ");
+  $("resume-status").textContent = [done && `${done} כדאי לוודא שהכישורים זוהו נכון, ולהסיר ב-✕ את מה שלא עבדת בו.`, ...failed].filter(Boolean).join(" ");
 }
 
 async function renderCompanies() {

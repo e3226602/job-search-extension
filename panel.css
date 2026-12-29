@@ -185,6 +185,11 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 #resumes li > div:first-child { flex: 1 1 220px; }
 #resumes li > .row { flex-shrink: 0; margin-inline-start: auto; }
 #resumes li button { white-space: nowrap; }
+#resumes .chips { margin: 4px 0; }
+#resumes .chip.skill { box-shadow: none; cursor: pointer; }
+#resumes .chip.skill:hover { border-color: var(--accent); color: var(--accent-dark); }
+#resumes .chip.skill.off { color: var(--muted); border-style: dashed; }
+#resumes .chip.skill.off bdi { text-decoration: line-through; }
 #resumes + button { margin-top: 10px; }
 #companies { margin-top: 8px; }
 #companies span { min-width: 0; overflow-wrap: anywhere; }
@@ -230,6 +235,11 @@ summary:hover { text-decoration: underline; text-underline-offset: 2px; }
 #fill-report .notice { margin-bottom: 0; }
 #fill-report .notice.sent { border-color: light-dark(#bbf7d0, #166534); background: light-dark(#f0fdf4, #0f2a1b); color: light-dark(#15803d, #86efac); }
 #fill-report .notice button { margin: 0; }
+/* "שלחת?" (sent-watch.js) */
+.sent-ask { padding: 0 12px; }
+.sent-ask .row { gap: 12px; margin-top: 8px; }
+.sent-ask .notice button { margin: 0; }
+.sent-ask .notice.sent { border-color: light-dark(#bbf7d0, #166534); background: light-dark(#f0fdf4, #0f2a1b); color: light-dark(#15803d, #86efac); }
 .autofill .check { margin: 8px 0 0; }
 
 /* The posting's requirements and the AI's explanation (ai-panel.js) */

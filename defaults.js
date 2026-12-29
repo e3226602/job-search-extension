@@ -8,6 +8,8 @@ export const DEFAULTS = {
   levels: ["student", "junior", "regular", "senior", "lead", "manager"],
   // Skills that the resume doesn't mention or that weren't recognized in it.
   extraSkills: "",
+  // Skills recognized in the resumes that the user took off under them (studied, never worked with): not counted anywhere.
+  removedSkills: [],
 
   // Cities, or regions: ירושלים והסביבה, מרכז, שרון, שפלה, צפון, דרום
   // Empty = the place doesn't change the score.

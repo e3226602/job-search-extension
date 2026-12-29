@@ -6,6 +6,7 @@ import { appliedBefore, detailsOf, reasonsNotToSend, statesOf, watchSending } fr
 import { fillAlljobs, isAlljobsPage } from "./alljobs-panel.js";
 import { fillDrushim, isDrushimPage } from "./drushim-panel.js";
 import { answerOpen } from "./form-ai.js";
+import { watchSent } from "./sent-watch.js";
 import { filteredAddress, jobFromPage } from "./lib/boards.js";
 import { evaluate, extractFacts, prepareProfile } from "./lib/matcher.js";
 import { readPage } from "./lib/page-reader.js";
@@ -289,7 +290,13 @@ async function fill(opened = null) {
     const status = (text, stop) => notice.replaceChildren(text, " ", el("button", { type: "button", className: "quiet", onclick: stop }, "עצירה"));
     if (await answerOpen({ tab, frameId: best.frameId, report, pick, details, status }) || report.aiNote) notice = renderReport(report, pick, autoSend);
   }
-  if (autoSend) await sendIfReady({ tab, frameId: best.frameId, report, found, pick, notice });
+  const state = autoSend ? await sendIfReady({ tab, frameId: best.frameId, report, found, pick, notice }) : "";
+  // Not sent by the extension, or not clear: follows the page, for when she sends it herself (sent-watch.js).
+  if (state !== "sent") {
+    const askNow = state === "gone" ? "התוסף לחץ על השליחה, והטופס כבר לא בדף, אבל לא הופיעה הודעה שהמועמדות התקבלה."
+      : state === "unknown" ? "התוסף לחץ על השליחה, אבל הטופס עדיין בדף ולא הופיעה הודעת תודה." : "";
+    watchSent({ tabId: tab.id, found, details, askNow }).catch((error) => console.error(error));
+  }
   return true;
 }
 
@@ -333,6 +340,7 @@ async function logSend(job, tab, event, detail = "") {
   await chrome.storage.local.set({ sendLog: sendLog.slice(-50) });
 }
 
+/** Returns what happened: "sent", "failed", "gone" or "unknown" after pressing, else undefined (nothing was pressed). */
 async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
   const reasons = reasonsNotToSend(report, pick);
   const before = await appliedBefore(found.job);
@@ -346,7 +354,7 @@ async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
   if (reasons.length) {
     await logSend(found.job, tab, "held", reasons.join("; "));
     notice.className = "notice";
-    return notice.replaceChildren(
+    return void notice.replaceChildren(
       el("b", {}, "הטופס לא נשלח אוטומטית: "),
       el("span", { dir: "auto" }, `${reasons.join("; ")}.`),
       el("br"), "אחרי שמשלימים אפשר לשלוח בעצמך.");
@@ -355,7 +363,7 @@ async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
   if (!(await countdown(notice, report.send))) {
     await logSend(found.job, tab, "stopped", stopWhy);
     notice.className = "notice";
-    return notice.replaceChildren("השליחה בוטלה. הטופס מולא ולא נשלח.");
+    return void notice.replaceChildren("השליחה בוטלה. הטופס מולא ולא נשלח.");
   }
 
   sending = true;
@@ -363,10 +371,11 @@ async function sendIfReady({ tab, frameId, report, found, pick, notice }) {
     notice.replaceChildren("שולח…");
     const [{ result: pressed } = {}] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: pressSend }).catch(() => []);
     await logSend(found.job, tab, pressed ? "pressed" : "no-button");
-    if (!pressed) return notice.replaceChildren("כפתור השליחה כבר לא נמצא בדף, והטופס לא נשלח. אפשר למלא שוב.");
+    if (!pressed) return void notice.replaceChildren("כפתור השליחה כבר לא נמצא בדף, והטופס לא נשלח. אפשר למלא שוב.");
     const outcome = await watchSending(tab.id, frameId, states);
     await logSend(found.job, tab, outcome.state, outcome.errors?.join("; ") ?? "");
     await showOutcome(outcome, notice, found);
+    return outcome.state;
   } finally {
     sending = false;
     const [now] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -405,7 +414,7 @@ function renderReport(report, pick, autoSend) {
   const attached = report.attached
     ? `צורף: ${pick.resume.name}${pick.why ? ` (${pick.why})` : ""}`
     : pick ? `לא צורף קובץ${report.attachNote ? `: ${report.attachNote}` : ""}` : "לא צורף קובץ: אין קורות חיים בהגדרות";
-  const notice = el("p", { className: "notice" }, autoSend ? "בודק אם אפשר לשלוח…" : "הטופס לא נשלח. כדאי לעבור עליו ולשלוח בעצמך.");
+  const notice = el("p", { className: "notice" }, autoSend ? "בודק אם אפשר לשלוח…" : "הטופס לא נשלח. כדאי לעבור עליו ולשלוח בעצמך. אם יופיע באתר אישור, המשרה תסומן \"הוגשה\" לבד, כל עוד החלונית פתוחה.");
   $("fill-report").replaceChildren(
     report.language ? el("p", { className: report.nameFallback ? "remind" : "hint" }, `הטופס ${report.language === "en" ? "באנגלית" : "בעברית"}, ולכן הפרטים מולאו ${report.language === "en" ? "באנגלית" : "בעברית"}.`,
       report.nameFallback ? ` אין בהגדרות שם מלא ${report.language === "en" ? "באנגלית" : "בעברית"}, ולכן נכנס השם ${report.language === "en" ? "בעברית" : "באנגלית"}.` : "") : "",
